@@ -149,6 +149,179 @@ theorem eigen_orthogonal_weighted {H : V → V} (hH : Hermitian f H)
 
 end Theorems
 
+section TwoLevel
+
+/-!
+## Two-level spectral facts (Steward urgency unit T-QM, 14 Dec 2026)
+
+Named results: the spectral facts for a Hermitian observable with
+two eigenstates, Sakurai and Napolitano, Modern Quantum Mechanics,
+Chapter 1, and Griffiths and Schroeter, Introduction to Quantum
+Mechanics, Chapter 3: (i) the expectation value of the observable
+in one of its eigenstates is the eigenvalue, for a normalized
+eigenstate exactly the eigenvalue; (ii) in a superposition of the
+two eigenstates the expectation value expands over the two
+eigenstates, with cross terms carried by the overlap of the two
+eigenstates; (iii) when the two eigenstates are orthogonal, the
+cross terms vanish and the expectation value is the weighted sum
+of the two eigenvalues, the weights being the Born weights
+`conj a * a` and `conj b * b` of the two amplitudes; (iv) the
+eigenvalue of a normalized eigenstate of a Hermitian observable
+is conjugation-invariant (real, in this model's sense), proved
+from the Hermitian symmetry; (v) the second moment in an
+eigenstate is the squared eigenvalue times the squared norm.
+"Two-level" here names the chosen pair of eigenstates used in
+each statement. No theorem in this section formalizes that the
+pair spans the state space.
+
+Scope, stated plainly: the two eigenstates and their eigenvalues
+are hypotheses of each theorem, in the abstract scalar and vector
+model of this file. No existence of eigenstates, no completeness
+of the pair, and no diagonalization claim is proved or claimed.
+The spin and qubit floor stays in the gap file (GAP-v03, G5).
+-/
+
+variable {R V : Type u} {s : Scalars R} {v : Vops R V s} {f : Form s v}
+
+/-- Expectation in an eigenstate: if `x` is an eigenstate of the
+Hermitian observable `H` with eigenvalue `lam`, the expectation
+value of `H` in `x` is `lam` times the squared norm of `x`. -/
+theorem expectation_eigenstate {H : V → V}
+    {lam : R} {x : V} (hx : H x = v.scale lam x) :
+    f.pair x (H x) = s.mul lam (f.pair x x) := by
+  rw [hx, f.scaleR]
+
+/-- Expectation in a normalized eigenstate is the eigenvalue
+itself: if `x` is an eigenstate with eigenvalue `lam` and
+`pair x x = one`, then the expectation value of `H` in `x`
+is `lam`. This states an expectation value only. It does not
+state a measurement outcome: this abstract model has no
+probability distribution or measurement rule. -/
+theorem expectation_eigenstate_normalized {H : V → V}
+    {lam : R} {x : V} (hx : H x = v.scale lam x)
+    (hnorm : f.pair x x = s.one) :
+    f.pair x (H x) = lam := by
+  rw [expectation_eigenstate hx, hnorm, s.mul_one]
+
+/-- Left cross expectation: pairing `H x` against a second state
+`y` pulls out the conjugate eigenvalue of `x`. -/
+theorem cross_expectation_left {H : V → V}
+    {lam : R} {x y : V} (hx : H x = v.scale lam x) :
+    f.pair (H x) y = s.mul (s.conj lam) (f.pair x y) := by
+  rw [hx, f.scaleL]
+
+/-- Right cross expectation: pairing a state `x` against `H y`
+pulls out the eigenvalue of `y`. -/
+theorem cross_expectation_right {H : V → V}
+    {mu : R} {x y : V} (hy : H y = v.scale mu y) :
+    f.pair x (H y) = s.mul mu (f.pair x y) := by
+  rw [hy, f.scaleR]
+
+/-- Action of `H` on a superposition of the two eigenstates:
+`H` acts on `a • x + b • y` as `a * lam • x + b * mu • y`. -/
+theorem two_level_apply_superposition {H : V → V} (hH : Hermitian f H)
+    {lam mu a b : R} {x y : V} (hx : H x = v.scale lam x)
+    (hy : H y = v.scale mu y) :
+    H (v.add (v.scale a x) (v.scale b y))
+      = v.add (v.scale (s.mul a lam) x) (v.scale (s.mul b mu) y) := by
+  rw [hH.add, hH.scale, hH.scale, hx, hy, ← v.scale_mul, ← v.scale_mul]
+
+/-- Expectation in a superposition of the two eigenstates, full
+expansion: the expectation value of `H` in `a • x + b • y` is the
+sum of the two diagonal terms and the two cross terms, the cross
+terms carried by the overlaps `pair x y` and `pair y x`. -/
+theorem expectation_superposition {H : V → V} (hH : Hermitian f H)
+    {lam mu a b : R} {x y : V} (hx : H x = v.scale lam x)
+    (hy : H y = v.scale mu y) :
+    f.pair (v.add (v.scale a x) (v.scale b y))
+        (H (v.add (v.scale a x) (v.scale b y)))
+      = s.add
+          (s.add (s.mul (s.conj a) (s.mul (s.mul a lam) (f.pair x x)))
+            (s.mul (s.conj a) (s.mul (s.mul b mu) (f.pair x y))))
+          (s.add (s.mul (s.conj b) (s.mul (s.mul a lam) (f.pair y x)))
+            (s.mul (s.conj b) (s.mul (s.mul b mu) (f.pair y y)))) := by
+  rw [two_level_apply_superposition hH hx hy]
+  simp only [f.addL, f.addR, f.scaleL, f.scaleR]
+
+/-- Expectation in a superposition of two orthogonal eigenstates:
+the cross terms vanish, and the expectation value is the weighted
+sum of the two eigenvalues with the Born weights `conj a * a` and
+`conj b * b`, in the unnormalized form proved here (each diagonal
+term still carries its eigenstate's squared norm). -/
+theorem expectation_superposition_orthogonal {H : V → V}
+    (hH : Hermitian f H) {lam mu a b : R} {x y : V}
+    (hx : H x = v.scale lam x) (hy : H y = v.scale mu y)
+    (hxy : f.pair x y = s.zero) :
+    f.pair (v.add (v.scale a x) (v.scale b y))
+        (H (v.add (v.scale a x) (v.scale b y)))
+      = s.add (s.mul (s.conj a) (s.mul (s.mul a lam) (f.pair x x)))
+          (s.mul (s.conj b) (s.mul (s.mul b mu) (f.pair y y))) := by
+  have hyx : f.pair y x = s.zero := by
+    have h := f.conj_pair x y
+    rw [hxy, s.conj_zero] at h
+    exact h.symm
+  rw [expectation_superposition hH hx hy, hxy, hyx]
+  simp only [s.mul_zero, s.add_zero, s.zero_add]
+
+/-- Eigenvalues of a Hermitian observable are real, in this
+model's sense of conjugation-invariance, for a normalized
+eigenstate: if `H x = lam • x` and `pair x x = one`, then
+`conj lam = lam`. The proof uses the Hermitian symmetry through
+`eigenvalue_weighted_conj`: symmetry gives
+`conj lam * pair x x = lam * pair x x`, and normalization
+collapses both sides. Normalization is what excludes the zero
+state, for which the weighted identity alone says nothing. -/
+theorem eigenvalue_conj_eq_self_normalized {H : V → V}
+    (hH : Hermitian f H) {lam : R} {x : V} (hx : H x = v.scale lam x)
+    (hnorm : f.pair x x = s.one) :
+    s.conj lam = lam := by
+  have h := eigenvalue_weighted_conj hH hx
+  rw [hnorm, s.mul_one, s.mul_one] at h
+  exact h
+
+/-- Applying `H` twice to an eigenstate: `H (H x)` is the
+eigenstate scaled by `lam * lam`. The proof uses the linearity
+(the `scale` field) of the Hermitian structure. -/
+theorem apply_eigenstate_twice {H : V → V} (hH : Hermitian f H)
+    {lam : R} {x : V} (hx : H x = v.scale lam x) :
+    H (H x) = v.scale (s.mul lam lam) x := by
+  rw [hx, hH.scale, hx, ← v.scale_mul]
+
+/-- Second moment in an eigenstate: the expectation of `H`
+applied twice is `lam * (lam * pair x x)`, so in an eigenstate
+the second moment is the square of the eigenvalue times the
+squared norm. Together with `expectation_eigenstate` this is
+the moment input of the zero-dispersion fact for eigenstates,
+stated here without subtraction, which this scalar model does
+not carry. -/
+theorem second_moment_eigenstate {H : V → V} (hH : Hermitian f H)
+    {lam : R} {x : V} (hx : H x = v.scale lam x) :
+    f.pair x (H (H x)) = s.mul lam (s.mul lam (f.pair x x)) := by
+  rw [apply_eigenstate_twice hH hx, f.scaleR, s.mul_assoc]
+
+/-- Expectation in a superposition of two orthonormal
+eigenstates, grouped by Born weights: with `pair x x = one`,
+`pair y y = one`, and `pair x y = zero`, the expectation value
+of `H` in `a • x + b • y` is
+`(conj a * a) * lam + (conj b * b) * mu`, the eigenvalue of each
+eigenstate weighted by the Born weight `conj a * a` of its
+amplitude. Orthonormality of the pair is a hypothesis here:
+this file does not prove that a two-level system's eigenstates
+can be so chosen, and it does not formalize spanning. -/
+theorem expectation_superposition_orthonormal {H : V → V}
+    (hH : Hermitian f H) {lam mu a b : R} {x y : V}
+    (hx : H x = v.scale lam x) (hy : H y = v.scale mu y)
+    (hxx : f.pair x x = s.one) (hyy : f.pair y y = s.one)
+    (hxy : f.pair x y = s.zero) :
+    f.pair (v.add (v.scale a x) (v.scale b y))
+        (H (v.add (v.scale a x) (v.scale b y)))
+      = s.add (s.mul (s.mul (s.conj a) a) lam)
+          (s.mul (s.mul (s.conj b) b) mu) := by
+  rw [expectation_superposition_orthogonal hH hx hy hxy, hxx, hyy]
+  simp only [s.mul_one, ← s.mul_assoc]
+
+end TwoLevel
+
 /-- Discrete unitary evolution: apply U once per step. -/
 def evolve {V : Type u} (U : V → V) (x : V) : Nat → V
   | 0 => x
@@ -216,6 +389,17 @@ example (x y : R) : s.le s.zero (prob (oneDimInner s) x y) :=
 
 end OneDim
 
+#print axioms expectation_eigenstate
+#print axioms expectation_eigenstate_normalized
+#print axioms cross_expectation_left
+#print axioms cross_expectation_right
+#print axioms two_level_apply_superposition
+#print axioms expectation_superposition
+#print axioms expectation_superposition_orthogonal
+#print axioms eigenvalue_conj_eq_self_normalized
+#print axioms apply_eigenstate_twice
+#print axioms second_moment_eigenstate
+#print axioms expectation_superposition_orthonormal
 #print axioms prob_nonneg
 #print axioms unitary_preserves_normSq
 #print axioms expectation_conj
